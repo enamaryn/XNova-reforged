@@ -6,9 +6,35 @@ on:
   workflow_dispatch:
 
 jobs:
-  backup:
+  configuration:
+    name: Check backup configuration
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - name: Check production database secret
+        id: check
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          if [ -n "$DATABASE_URL" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+          echo "Aucune sauvegarde créée : configurer le secret Actions PROD_DATABASE_URL dans Settings > Secrets and variables > Actions du dépôt." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "::error::PROD_DATABASE_URL est absent ou vide. Configurer ce secret avant de lancer une sauvegarde manuelle."
+            exit 1
+          fi
+          echo "::warning::Sauvegarde planifiée ignorée : PROD_DATABASE_URL est absent ou vide. Aucune sauvegarde créée."
+
+  backup:
+    needs: configuration
+    runs-on: ubuntu-latest
+    if: needs.configuration.outputs.configured == 'true'
 
     steps:
       - name: Checkout

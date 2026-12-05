@@ -52,7 +52,8 @@ DATABASE_URL=postgresql://... scripts/backup-db.sh      # écrit backups/xnova_b
 
 - Variables : `DATABASE_URL` (obligatoire, lue aussi depuis `.env`), `BACKUP_DIR` (défaut `./backups`), `BACKUP_RETENTION_DAYS` (défaut 7).
 - Le script s'arrête au premier échec (connexion, `pg_dump`, compression). L'archive est écrite sous un nom temporaire, vérifiée (`gzip -t`, fin de dump présente) puis renommée en permissions `600` : un fichier final n'existe que s'il est valide. La purge des anciennes sauvegardes n'a lieu qu'après une sauvegarde réussie.
-- La sauvegarde quotidienne planifiée est `.github/workflows/backup.yml` (nécessite le secret `PROD_DATABASE_URL`).
+- La sauvegarde quotidienne planifiée est `.github/workflows/backup.yml` (02:00 UTC, nécessite le secret `PROD_DATABASE_URL`). Sans ce secret, le job de sauvegarde est ignoré lors des exécutions planifiées, avec un avertissement et un résumé indiquant qu'aucune sauvegarde n'a été créée. Un lancement manuel sans secret échoue avec un message de configuration ; une erreur de connexion, de dump ou d'archivage reste un échec.
+- Pour activer les sauvegardes GitHub : dans **Settings → Secrets and variables → Actions → New repository secret**, créer `PROD_DATABASE_URL` avec l'URL PostgreSQL de production, accessible depuis le runner GitHub (le `.env` du serveur n'est pas transmis à GitHub). Puis lancer **Actions → Database Backup → Run workflow** sur `main` et vérifier la présence de l'artefact `database-backup-…`. Si PostgreSQL n'est accessible que localement sur le serveur, planifier `scripts/backup-db.sh` sur ce serveur par cron/timer comme indiqué dans le README.
 
 ## Restauration
 
